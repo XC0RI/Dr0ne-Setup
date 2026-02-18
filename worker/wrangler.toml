@@ -1,3 +1,8 @@
 name = "dr0ne-api"
 main = "src/index.ts"
 compatibility_date = "2025-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "dr0ne_db"
+database_id = "380fa1f8-4122-4f11-b324-89d3675e9552"
