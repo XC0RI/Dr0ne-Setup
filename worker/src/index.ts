@@ -19,6 +19,7 @@ function json(data: unknown, origin: string | null, status = 200) {
 
 type Env = {
   DB: D1Database;
+  BUCKET: R2Bucket;
 };
 
 export default {
@@ -34,6 +35,7 @@ export default {
       return json({ ok: true, path: url.pathname }, origin);
     }
 
+    // D1: list images
     if (url.pathname === "/images" && request.method === "GET") {
       const { results } = await env.DB.prepare(
         `SELECT id, title, creator, date, description, r2_key, created_at
@@ -43,6 +45,26 @@ export default {
       ).all();
 
       return json({ items: results }, origin);
+    }
+
+    // R2: stream file by key
+    // Example: /files/hello.txt  -> key = "hello.txt"
+    if (url.pathname.startsWith("/files/") && request.method === "GET") {
+      const key = decodeURIComponent(url.pathname.slice("/files/".length));
+      if (!key) return new Response("Bad Request", { status: 400 });
+
+      const obj = await env.BUCKET.get(key);
+      if (!obj) return new Response("Not found", { status: 404 });
+
+      const headers = new Headers();
+      obj.writeHttpMetadata(headers);
+      headers.set("etag", obj.httpEtag);
+      headers.set("Cache-Control", "private, max-age=3600");
+
+      // add CORS
+      for (const [k, v] of Object.entries(corsHeaders(origin))) headers.set(k, v);
+
+      return new Response(obj.body, { headers });
     }
 
     return new Response("Not found", { status: 404, headers: corsHeaders(origin) });
